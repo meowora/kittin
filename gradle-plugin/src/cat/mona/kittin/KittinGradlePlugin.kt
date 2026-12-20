@@ -47,8 +47,8 @@ class KittinGradlePlugin : KotlinCompilerPluginSupportPlugin {
                     extension.modId.get()
                 ),
                 SubpluginOption(
-                    "mixinPackage",
-                    extension.mixinPackage.orNull ?: error("Mixin package is required!")
+                    "modPackage",
+                    extension.modPackage.orNull ?: error("Mod package is required!")
                 ),
                 SubpluginOption(
                     "mixinFile",

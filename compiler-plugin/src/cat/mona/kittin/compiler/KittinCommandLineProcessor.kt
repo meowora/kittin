@@ -22,10 +22,10 @@ class KittinCommandLineProcessor : CommandLineProcessor {
         "The id used for prefixes in accessors.",
     )
 
-    private val mixinPackage = CliOption(
-        "mixinPackage",
-        "The root mixin package",
-        "The package that all synthetic mixins should be located in.",
+    private val modPackage = CliOption(
+        "modPackage",
+        "The root mod package",
+        "The package that all generated classes will originate in.",
     )
 
     private val mixinFile = CliOption(
@@ -80,11 +80,11 @@ class KittinCommandLineProcessor : CommandLineProcessor {
 
     override val pluginId: String
         get() = BuildConfig.KOTLIN_PLUGIN_ID
-    override val pluginOptions: Collection<CliOption> = listOf(modId, mixinPackage,mixinFile, required, minVersion, compatibilityLevel, mixinPlugin, mixinExtrasVersion, injectorsRequired,)
+    override val pluginOptions: Collection<CliOption> = listOf(modId, modPackage, mixinFile, required, minVersion, compatibilityLevel, mixinPlugin, mixinExtrasVersion, injectorsRequired,)
 
     companion object {
         val modId = CompilerConfigurationKey<String>("modId")
-        val mixinPackage = CompilerConfigurationKey<String>("mixinPackage")
+        val modPackage = CompilerConfigurationKey<String>("modPackage")
         val mixinFile = CompilerConfigurationKey<Path>("mixinFile")
 
         val required = CompilerConfigurationKey<Boolean>("required")
@@ -98,7 +98,7 @@ class KittinCommandLineProcessor : CommandLineProcessor {
     override fun processOption(option: AbstractCliOption, value: String, configuration: CompilerConfiguration) {
         when (option) {
             modId -> configuration.put(KittinCommandLineProcessor.modId, value)
-            mixinPackage -> configuration.put(KittinCommandLineProcessor.mixinPackage, value)
+            modPackage -> configuration.put(KittinCommandLineProcessor.modPackage, value)
             mixinFile -> configuration.put(KittinCommandLineProcessor.mixinFile, Path(value))
 
             required -> configuration.put(KittinCommandLineProcessor.required, "true".equals(value, true))

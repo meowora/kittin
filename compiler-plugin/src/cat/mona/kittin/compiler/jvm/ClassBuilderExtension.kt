@@ -1,6 +1,7 @@
 package cat.mona.kittin.compiler.jvm
 
 import cat.mona.kittin.compiler.KittinGenerated
+import cat.mona.kittin.compiler.KittinMixinGenerated
 import org.jetbrains.kotlin.backend.jvm.extensions.ClassGenerator
 import org.jetbrains.kotlin.backend.jvm.extensions.ClassGeneratorExtension
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -15,7 +16,7 @@ class ClassBuilderExtension : ClassGeneratorExtension {
         declaration: IrClass?,
     ): ClassGenerator {
         val declaration = declaration ?: return generator
-        if (declaration.origin == KittinGenerated) {
+        if (declaration.origin == KittinMixinGenerated) {
             return ClassBuilderWrapper(generator)
         }
         return generator

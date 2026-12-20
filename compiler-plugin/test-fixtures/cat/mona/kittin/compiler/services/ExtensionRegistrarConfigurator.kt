@@ -27,7 +27,7 @@ private class ExtensionRegistrarConfigurator(testServices: TestServices) : Envir
 
         val path = Path("mrow")
         configuration.put(KittinCommandLineProcessor.modId, "kittin")
-        configuration.put(KittinCommandLineProcessor.mixinPackage, "cat.mona.kittin.mixin_test")
+        configuration.put(KittinCommandLineProcessor.modPackage, "cat.mona.kittin.mixin_test")
         configuration.put(KittinCommandLineProcessor.mixinFile, path)
         with(registrar) { registerExtensions(configuration) }
         path.deleteIfExists()

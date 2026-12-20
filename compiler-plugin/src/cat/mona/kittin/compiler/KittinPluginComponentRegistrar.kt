@@ -29,7 +29,7 @@ class KittinPluginComponentRegistrar : CompilerPluginRegistrar() {
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
         val modId = configuration[KittinCommandLineProcessor.modId]!!
-        val mixinPackage = configuration[KittinCommandLineProcessor.mixinPackage]!!
+        val modPackage = configuration[KittinCommandLineProcessor.modPackage]!!
         val mixinJson = configuration[KittinCommandLineProcessor.mixinFile]!!
         val compilerConfig = CompilerConfig(
             mixinJson,
@@ -42,7 +42,7 @@ class KittinPluginComponentRegistrar : CompilerPluginRegistrar() {
         )
 
         FirExtensionRegistrarAdapter.registerExtension(KittinPluginRegistrar())
-        IrGenerationExtension.registerExtension(SimpleIrGenerationExtension(modId, mixinPackage, compilerConfig))
+        IrGenerationExtension.registerExtension(SimpleIrGenerationExtension(modId, modPackage, compilerConfig))
         ClassGeneratorExtension.registerExtension(ClassBuilderExtension())
 
     }

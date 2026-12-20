@@ -1,13 +1,12 @@
 package cat.mona.kittin
 
-import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 
-abstract class KittinExtension() {
+abstract class KittinExtension {
 
     @get:Input abstract val modId: Property<String>
-    @get:Input abstract val mixinPackage: Property<String>
+    @get:Input abstract val modPackage: Property<String>
 
     @get:Input abstract val required: Property<Boolean>
     @get:Input abstract val minVersion: Property<String>
