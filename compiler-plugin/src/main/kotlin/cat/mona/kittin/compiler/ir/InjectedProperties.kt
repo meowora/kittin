@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.fir.descriptors.FirPackageFragmentDescriptor
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
-import org.jetbrains.kotlin.ir.backend.js.lower.isInitFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addGetter
 import org.jetbrains.kotlin.ir.builders.declarations.addSetter
@@ -26,29 +25,23 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.builders.declarations.buildField
 import org.jetbrains.kotlin.ir.builders.declarations.buildProperty
 import org.jetbrains.kotlin.ir.builders.declarations.buildReceiverParameter
-import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
-import org.jetbrains.kotlin.ir.declarations.createBlockBody
 import org.jetbrains.kotlin.ir.declarations.createExpressionBody
-import org.jetbrains.kotlin.ir.declarations.impl.IrAnonymousInitializerImpl
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
 import org.jetbrains.kotlin.ir.expressions.impl.IrAnnotationImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrClassReferenceImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrDelegatingConstructorCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetFieldImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
-import org.jetbrains.kotlin.ir.expressions.impl.IrInlinedFunctionBlockImpl
-import org.jetbrains.kotlin.ir.expressions.impl.IrInstanceInitializerCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrSetFieldImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.fromSymbolOwner
-import org.jetbrains.kotlin.ir.symbols.IrAnonymousInitializerSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
-import org.jetbrains.kotlin.ir.symbols.impl.IrAnonymousInitializerSymbolImpl
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrFail
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -193,6 +186,12 @@ fun createInjectedPropertyFile(
 
 
     mixinClass.superTypes = listOf(accessorClass.defaultType)
+    val body = pluginContext.irFactory.createBlockBody(UNDEFINED_OFFSET, UNDEFINED_OFFSET)
+    mixinClass.addConstructor {
+        this.name = SpecialNames.INIT
+    }.body = body
+
+    body.statements.add(IrDelegatingConstructorCallImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, pluginContext.irBuiltIns.unitType, pluginContext.irBuiltIns.anyClass.constructors.single(), 0))
 
     collection.forEach { [symbol, property] ->
         val originalProperty = symbol.owner
@@ -246,37 +245,28 @@ fun createInjectedPropertyFile(
         }
         mixinClass.addChild(backingField)
 
-        mixinClass.addChild(pluginContext.irFactory.createAnonymousInitializer(
-            UNDEFINED_OFFSET, UNDEFINED_OFFSET, IrDeclarationOrigin.DEFINED,
-            IrAnonymousInitializerSymbolImpl(mixinClass.symbol),
-            false
-        ).also {
-            it.isStatic = false
-            it.body = pluginContext.irFactory.createBlockBody(
-                UNDEFINED_OFFSET, UNDEFINED_OFFSET
-            ) {
-                this.statements.add(IrSetFieldImpl(
-                    UNDEFINED_OFFSET,
-                    UNDEFINED_OFFSET,
-                    backingField.symbol,
-                    IrGetValueImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, mixinClass.thisReceiver!!.symbol),
-                    originalProperty.backingField!!.initializer!!.expression.deepCopyWithSymbols(accessorClass).apply {
-                        attributeOwnerId = this
-                        startOffset = UNDEFINED_OFFSET
-                        endOffset = UNDEFINED_OFFSET
-                        this.transformChildrenVoid(object : IrElementTransformerVoid() {
-                            override fun visitElement(element: IrElement): IrElement {
-                                element.attributeOwnerId = element.attributeOwnerId
-                                element.startOffset = UNDEFINED_OFFSET
-                                element.endOffset = UNDEFINED_OFFSET
-                                return super.visitElement(element)
-                            }
-                        })
-                    },
-                    pluginContext.irBuiltIns.unitType
-                ))
-            }
-        })
+        body.statements.add(
+            IrSetFieldImpl(
+                UNDEFINED_OFFSET,
+                UNDEFINED_OFFSET,
+                backingField.symbol,
+                IrGetValueImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, mixinClass.thisReceiver!!.symbol),
+                originalProperty.backingField!!.initializer!!.expression.deepCopyWithSymbols(accessorClass).apply {
+                    attributeOwnerId = this
+                    startOffset = UNDEFINED_OFFSET
+                    endOffset = UNDEFINED_OFFSET
+                    this.transformChildrenVoid(object : IrElementTransformerVoid() {
+                        override fun visitElement(element: IrElement): IrElement {
+                            element.attributeOwnerId = element.attributeOwnerId
+                            element.startOffset = UNDEFINED_OFFSET
+                            element.endOffset = UNDEFINED_OFFSET
+                            return super.visitElement(element)
+                        }
+                    })
+                },
+                pluginContext.irBuiltIns.unitType
+            )
+        )
 
         val mixinGetter = mixinProperty.addGetter {
             this.updateFrom(accessorGetter)
