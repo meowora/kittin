@@ -1,14 +1,24 @@
 package cat.mona.kittin.compiler.ir
 
+import cat.mona.kittin.compiler.KittinConfig
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 
-class KittinIrExtensions : IrGenerationExtension {
+class KittinIrExtensions(val configuration: CompilerConfiguration) : IrGenerationExtension {
     override fun generate(
         moduleFragment: IrModuleFragment,
         pluginContext: IrPluginContext,
-    ) {
-        registerAccessorExtensions(moduleFragment, pluginContext)
+    ) = context(configuration) {
+        val config = KittinConfig()
+
+        val processors = listOf(
+            registerAccessorExtensions,
+            registerInvokerExtensions
+        )
+        processors.forEach {
+            it(moduleFragment, pluginContext, config)
+        }
     }
 }

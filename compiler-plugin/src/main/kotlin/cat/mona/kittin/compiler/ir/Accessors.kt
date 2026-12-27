@@ -1,12 +1,15 @@
 package cat.mona.kittin.compiler.ir
 
 import cat.mona.kittin.compiler.ir.utils.IrUtils.extensionReceiver
+import cat.mona.kittin.compiler.ir.utils.IrUtils.markPendingKotlinMetadataRemoval
+import cat.mona.kittin.compiler.ir.utils.IrUtils.wrapInVararg
 import cat.mona.kittin.compiler.utils.KittinMixinGenerated
 import cat.mona.kittin.compiler.utils.Names
 import cat.mona.kittin.compiler.utils.Names.classId
 import cat.mona.kittin.compiler.utils.Names.plus
 import cat.mona.kittin.compiler.utils.Names.unaryPlus
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -17,6 +20,7 @@ import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.builders.declarations.buildReceiverParameter
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
@@ -34,6 +38,7 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrThrowImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.fromSymbolOwner
+import org.jetbrains.kotlin.ir.symbols.IrClassifierSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrFail
@@ -47,6 +52,7 @@ import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.getAnnotation
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
@@ -60,7 +66,7 @@ inline fun <reified T> IrAnnotation.getConstArgument(name: String): T? {
     return expression?.value as? T
 }
 
-fun registerAccessorExtensions(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
+val registerAccessorExtensions: KittinModuleProcessor = { moduleFragment, pluginContext, config ->
     val collection: AccessorCollection = mutableMapOf()
     moduleFragment.transformChildrenVoid(AccessorCollector(collection, pluginContext))
     createAccessorFiles(
@@ -81,44 +87,55 @@ enum class AccessorType(val annotation: ClassId) {
 }
 
 data class AccessorTarget(
+    val usedSymbols: MutableSet<IrDeclarationWithName> = mutableSetOf(),
+    var function: IrSimpleFunctionSymbol? = null,
+) {
+    constructor(key: AccessorKey) : this()
+}
+
+data class AccessorKey(
     val name: String,
     val type: IrType,
     val accessorType: AccessorType,
-    val isStatic: Boolean,
-    var function: IrSimpleFunctionSymbol? = null,
+    val isStatic: Boolean
 )
-typealias AccessorCollection = MutableMap<IrType, MutableSet<AccessorTarget>>
+
+fun IrProperty.accessorKey(type: AccessorType) = AccessorKey(
+    this.getAnnotation(Names.Accessor)?.getConstArgument<String>("name") ?: name.identifier,
+    when (type) {
+        AccessorType.GETTER -> getter!!.returnType
+        AccessorType.SETTER -> setter!!.parameters.single {it.kind == IrParameterKind.Regular }.type
+    },
+    type,
+    this.getter?.companionExtensionClass != null || this.setter?.companionExtensionClass != null
+)
+
+typealias AccessorCollection = MutableMap<IrType, MutableMap<AccessorKey, AccessorTarget>>
 
 class AccessorCollector(val collection: AccessorCollection, pluginContext: IrPluginContext) :
     IrElementTransformerVoid() {
 
     override fun visitProperty(declaration: IrProperty) = declaration.apply {
-        val annotation = declaration.getAnnotation(Names.Accessor) ?: return@apply
-        val name = annotation.getConstArgument<String>("name") ?: declaration.name.toString()
+        if (!declaration.hasAnnotation(Names.Accessor)) return@apply
 
         declaration.getter?.let {
+            val key = declaration.accessorKey(AccessorType.GETTER)
 
             val receiver =
                 it.parameters.extensionReceiver?.type ?: it.companionExtensionClass?.defaultType ?: return@let
 
-            collection.computeIfAbsent(receiver) { mutableSetOf() }.add(
-                AccessorTarget(name, it.returnType, AccessorType.GETTER, it.companionExtensionClass != null)
-            )
+            val accessors = collection.computeIfAbsent(receiver) { mutableMapOf() }
+            accessors.computeIfAbsent(key, ::AccessorTarget).usedSymbols.add(it)
         }
 
         declaration.setter?.let {
             val receiver =
                 it.parameters.extensionReceiver?.type ?: it.companionExtensionClass?.defaultType ?: return@let
 
-            collection.computeIfAbsent(receiver) { mutableSetOf() }.add(
-                AccessorTarget(
-                    name, it.parameters.find {
-                        it.kind == IrParameterKind.Regular
-                    }!!.type,
-                    AccessorType.SETTER,
-                    it.companionExtensionClass != null
-                )
-            )
+            val key = declaration.accessorKey(AccessorType.SETTER)
+
+            val accessors = collection.computeIfAbsent(receiver) { mutableMapOf() }
+            accessors.computeIfAbsent(key, ::AccessorTarget).usedSymbols.add(it)
         }
     }
 }
@@ -135,9 +152,7 @@ class AccessorTransformer(val collection: AccessorCollection, val pluginContext:
             val receiver = it.parameters.extensionReceiver?.type ?: it.companionExtensionClass?.defaultType ?: return@let
             val targets = collection[receiver.type] ?: return@let
             val type = it.returnType
-            val target =
-                targets.find { target -> target.name == name && target.accessorType == AccessorType.GETTER && target.type.classifierOrFail == type.classifierOrFail }
-                    ?: return@let
+            val target = targets[declaration.accessorKey(AccessorType.GETTER)] ?: return@let
             val targetFunction = target.function ?: return@let
 
             it.body = pluginContext.irFactory.createExpressionBody(
@@ -168,9 +183,7 @@ class AccessorTransformer(val collection: AccessorCollection, val pluginContext:
                 it.kind == IrParameterKind.Regular
             }!!.type
 
-            val target =
-                targets.find { target -> target.name == name && target.accessorType == AccessorType.SETTER && target.type.classifierOrFail == type.classifierOrFail }
-                    ?: return@let
+            val target = targets[declaration.accessorKey(AccessorType.SETTER)] ?: return@let
             val targetFunction = target.function ?: return@let
 
             it.body = pluginContext.irFactory.createExpressionBody(
@@ -202,6 +215,7 @@ class AccessorTransformer(val collection: AccessorCollection, val pluginContext:
 
 }
 
+context(_: CompilerConfiguration)
 fun createAccessorFiles(
     mixinPackage: FqName,
     collection: AccessorCollection,
@@ -222,10 +236,11 @@ fun createAccessorFiles(
     }
 }
 
+context(_: CompilerConfiguration)
 fun createAccessorFile(
     mixinPackage: FqName,
     target: IrType,
-    collection: Set<AccessorTarget>,
+    collection: MutableMap<AccessorKey, AccessorTarget>,
     pluginContext: IrPluginContext,
     moduleFragment: IrModuleFragment,
     modId: String,
@@ -239,6 +254,7 @@ fun createAccessorFile(
         moduleFragment
     ).apply {
         attributeOwnerId = this
+        val finder = pluginContext.finderForSource(this)
         val accessor = pluginContext.irFactory.buildClass {
             visibility = DescriptorVisibilities.PUBLIC
             this.name = name
@@ -249,35 +265,35 @@ fun createAccessorFile(
             createThisReceiverParameter()
         }
 
-        val mixinSymbol = pluginContext.finderForSource(this).findClass(Names.mixinAnnotation.classId)!!
+        val mixinSymbol = finder.findClass(Names.mixinAnnotation.classId)!!
         accessor.annotations += IrAnnotationImpl.fromSymbolOwner(
             mixinSymbol.typeWith(),
             mixinSymbol.constructors.single()
         )
             .apply {
-                arguments[0] = IrClassReferenceImpl(-1, -1, type, targetOwner.symbol, target.type)
+                arguments[0] = IrClassReferenceImpl(-1, -1, type, targetOwner.symbol, target.type).wrapInVararg(pluginContext)
             }
+        accessor.markPendingKotlinMetadataRemoval(finder)
 
-        collection.forEach { target: AccessorTarget ->
+        collection.forEach { [key, target] ->
             val function = pluginContext.irFactory.addFunction(accessor) {
-                this.name = Name.identifier("$modId-${target.name}-${target.accessorType.name.lowercase()}")
+                this.name = Name.identifier("$modId-${key.name}-${key.accessorType.name.lowercase()}")
                 this.modality = Modality.ABSTRACT
                 this.visibility = DescriptorVisibilities.PUBLIC
                 this.origin = KittinMixinGenerated
-                if (target.accessorType == AccessorType.GETTER) {
-                    this.returnType = target.type
+                if (key.accessorType == AccessorType.GETTER) {
+                    this.returnType = key.type
                 } else {
                     this.returnType = pluginContext.irBuiltIns.unitType
                 }
             }
 
-            if (!target.isStatic) {
+            if (!key.isStatic) {
                 function.parameters += function.buildReceiverParameter {
                     this.type = accessor.defaultType
                     this.origin = KittinMixinGenerated
                 }
             } else {
-                val finder = pluginContext.finderForSource(this)
                 val assertionError = finder.findClass(Names.AssertionError.classId)!!
                 function.modality = Modality.OPEN
                 function.body = pluginContext.irFactory.createExpressionBody(
@@ -294,17 +310,17 @@ fun createAccessorFile(
                 )
             }
 
-            if (target.accessorType == AccessorType.SETTER) {
+            if (key.accessorType == AccessorType.SETTER) {
                 function.addValueParameter {
                     this.name = Name.identifier("value")
-                    this.type = target.type
+                    this.type = key.type
                     this.origin = KittinMixinGenerated
                 }
             }
 
-            targetOwner.properties.find { it.name.toString() == target.name }?.let { backingField ->
+            targetOwner.properties.find { it.name.toString() == key.name }?.let { backingField ->
                 if (backingField.modality == Modality.FINAL) {
-                    val finalSymbol = pluginContext.finderForSource(this).findClass(Names.mixinFinal.classId)!!
+                    val finalSymbol = finder.findClass(Names.mixinFinal.classId)!!
                     function.annotations += IrAnnotationImpl.fromSymbolOwner(
                         finalSymbol.typeWith(),
                         finalSymbol.constructors.single()
@@ -312,7 +328,7 @@ fun createAccessorFile(
                 }
             }
 
-            val accessorSymbol = pluginContext.finderForSource(this).findClass(Names.mixinAccessor.classId)!!
+            val accessorSymbol = finder.findClass(Names.mixinAccessor.classId)!!
             function.annotations += IrAnnotationImpl.fromSymbolOwner(
                 accessorSymbol.typeWith(),
                 accessorSymbol.constructors.single()
@@ -322,7 +338,7 @@ fun createAccessorFile(
                         UNDEFINED_OFFSET,
                         UNDEFINED_OFFSET,
                         pluginContext.irBuiltIns.stringType,
-                        target.name
+                        key.name
                     )
             }
 

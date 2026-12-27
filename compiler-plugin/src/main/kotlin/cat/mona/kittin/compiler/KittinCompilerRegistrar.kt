@@ -19,7 +19,7 @@ class KittinCompilerRegistrar : CompilerPluginRegistrar() {
         configuration: CompilerConfiguration,
     ) {
         FirExtensionRegistrarAdapter.registerExtension(KittinFirRegistrar())
-        IrGenerationExtension.registerExtension(KittinIrExtensions())
+        IrGenerationExtension.registerExtension(KittinIrExtensions(configuration))
         ClassGeneratorExtension.registerExtension(StripJvmMetadata())
     }
 }

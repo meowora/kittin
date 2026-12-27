@@ -1,0 +1,7 @@
+{
+  "package": "cat.mona.test",
+  "mixins": [
+    "accessors.PlayerAccessor",
+    "invokers.PlayerInvoker"
+  ]
+}

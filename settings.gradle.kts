@@ -43,3 +43,9 @@ stonecutter.create(":intellij-plugin") {
 
 include("bridge")
 include("test")
+
+buildscript {
+    dependencies {
+        classpath("org.ow2.asm:asm:9.10.1")
+    }
+}

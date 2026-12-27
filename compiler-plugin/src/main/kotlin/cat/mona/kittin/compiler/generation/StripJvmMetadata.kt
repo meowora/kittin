@@ -48,7 +48,7 @@ class ClassBuilderWrapper(val classBuilder: ClassGenerator) : ClassGenerator by 
 
     override fun visitAnnotation(desc: String, visible: Boolean): AnnotationVisitor {
         if (desc.isMetadataAnnotation()) {
-            return object : AnnotationVisitor(Opcodes.API_VERSION) {}
+            //return object : AnnotationVisitor(Opcodes.API_VERSION) {}
         }
 
         return classBuilder.visitAnnotation(desc, visible)
