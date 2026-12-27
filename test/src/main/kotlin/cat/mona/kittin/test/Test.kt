@@ -18,6 +18,8 @@ class Test {
 
 }
 
+@Accessor
+external var Player.enderChestInventory: PlayerEnderChestContainer
 
 @Accessor
 external companion val Player.DATA_PLAYER_ABSORPTION_ID: EntityDataAccessor<Float>

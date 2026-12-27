@@ -190,7 +190,7 @@ class AccessorTransformer(val collection: AccessorCollection, val pluginContext:
                             IrGetValueImpl(-1, -1, receiver.symbol)
                         )
                     }
-                    arguments[arguments.size] = IrGetValueImpl(
+                    arguments[if (it.companionExtensionClass == null) 1 else 0] = IrGetValueImpl(
                         UNDEFINED_OFFSET,
                         UNDEFINED_OFFSET,
                         it.parameters.first { it.kind == IrParameterKind.Regular }.symbol
