@@ -3,6 +3,7 @@
 package cat.mona.kittin.compiler.fir
 
 import cat.mona.kittin.compiler.utils.FirAnnotationUtils.isAccessorOrInvoker
+import cat.mona.kittin.compiler.utils.FirAnnotationUtils.isInjectedProperty
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationStatus
@@ -12,7 +13,7 @@ import org.jetbrains.kotlin.fir.extensions.transform
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 
 class KittinStatusTransformer(session: FirSession) : FirStatusTransformerExtension(session) {
-    override fun needTransformStatus(declaration: FirDeclaration): Boolean = context(session) { declaration.isAccessorOrInvoker }
+    override fun needTransformStatus(declaration: FirDeclaration): Boolean = context(session) { declaration.isAccessorOrInvoker || declaration.isInjectedProperty }
 
     override fun transformStatus(
         status: FirDeclarationStatus,

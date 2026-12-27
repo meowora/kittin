@@ -1,6 +1,7 @@
 package cat.mona.kittin.test
 
 import cat.mona.kittin.Accessor
+import cat.mona.kittin.InjectedProperty
 import cat.mona.kittin.Invoker
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.world.entity.Entity
@@ -30,3 +31,6 @@ external fun Player.attackVisualEffects(
     stabAttack: Boolean,
     magicBoost: Float,
 )
+
+@InjectedProperty
+external val Player.meow: String = "test"

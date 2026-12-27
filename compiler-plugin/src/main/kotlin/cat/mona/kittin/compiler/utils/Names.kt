@@ -15,6 +15,7 @@ object Names {
     val Test = kittin + "Test"
     val Accessor = kittin + "Accessor"
     val Invoker = kittin + "Invoker"
+    val InjectedProperty = kittin + "InjectedProperty"
     val KittinGenerated = kittin + "KittinGenerated"
 
     val mixins = +"org.spongepowered.asm.mixin"

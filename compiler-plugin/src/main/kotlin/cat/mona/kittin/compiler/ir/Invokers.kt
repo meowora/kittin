@@ -51,6 +51,7 @@ import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.FqName
@@ -179,7 +180,7 @@ fun createInvokerFile(
     callback: (FqName) -> Unit,
 ) {
     val targetOwner = target.classOrFail.owner
-    val name = Name.identifier(targetOwner.name.toString() + "Invoker")
+    val name = Name.identifier(targetOwner.kotlinFqName.toString().replace(".", "_") + "Invoker")
     IrFileImpl(
         NaiveSourceBasedFileEntryImpl("/$name"),
         FirPackageFragmentDescriptor(mixinPackage + "invokers", moduleFragment.descriptor),
