@@ -71,11 +71,11 @@ val registerAccessorExtensions: KittinModuleProcessor = { moduleFragment, plugin
     val collection: AccessorCollection = mutableMapOf()
     moduleFragment.transformChildrenVoid(AccessorCollector(collection, pluginContext))
     createAccessorFiles(
-        +"cat.mona.test",
+        config.mixinPackage,
         collection,
         pluginContext,
         moduleFragment,
-        "test",
+        config.modId,
     ) {
         println(it)
     }

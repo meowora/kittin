@@ -27,4 +27,6 @@ object Names {
     val mixinFinal = mixins + "Final"
 
     val AssertionError = +"java.lang.AssertionError"
+
+    val Suppress = +"kotlin.Suppress"
 }

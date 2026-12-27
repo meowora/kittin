@@ -15,7 +15,8 @@ class KittinIrExtensions(val configuration: CompilerConfiguration) : IrGeneratio
 
         val processors = listOf(
             registerAccessorExtensions,
-            registerInvokerExtensions
+            registerInvokerExtensions,
+            registerInjectedPropertiesExtensions,
         )
         processors.forEach {
             it(moduleFragment, pluginContext, config)

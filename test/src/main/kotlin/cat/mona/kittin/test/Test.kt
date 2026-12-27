@@ -33,4 +33,4 @@ external fun Player.attackVisualEffects(
 )
 
 @InjectedProperty
-external val Player.meow: String = "test"
+external var Player.meow: String = "test2"
