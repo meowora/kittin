@@ -1,0 +1,21 @@
+<idea-plugin>
+    <id>cat.mona.kittins</id>
+    <name>Kittins</name>
+    <vendor>Meowdding</vendor>
+    <description><![CDATA[
+        <p><b>Kittins</b> is a plugin to assist with writing kotlin mixins</p>
+    ]]></description>
+    <version>1.0.0</version>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>org.jetbrains.kotlin</depends>
+
+
+    <extensions defaultExtensionNs="org.jetbrains.kotlin">
+        <!--suppress PluginXmlValidity -->
+        <supportsKotlinPluginMode supportsK2="true"/>
+        <gradleProjectImportHandler implementation="cat.mona.kittin.idea.KittinGradleProjectImportHandler"/>
+        <!--suppress JetBrainsInternalExtensionsUsage -->
+        <bundledFirCompilerPluginProvider implementation="cat.mona.kittin.idea.FirCompilerPluginProvider"/>
+    </extensions>
+</idea-plugin>
