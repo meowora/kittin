@@ -6,12 +6,11 @@ import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 
-class KittinIrExtensions(val configuration: CompilerConfiguration) : IrGenerationExtension {
+class KittinIrExtensions(val configuration: CompilerConfiguration, val config: KittinConfig) : IrGenerationExtension {
     override fun generate(
         moduleFragment: IrModuleFragment,
         pluginContext: IrPluginContext,
     ) = context(configuration) {
-        val config = KittinConfig()
 
         val processors = listOf(
             registerAccessorExtensions,
