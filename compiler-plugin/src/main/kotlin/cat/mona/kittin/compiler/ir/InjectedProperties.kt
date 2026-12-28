@@ -25,12 +25,23 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.builders.declarations.buildField
 import org.jetbrains.kotlin.ir.builders.declarations.buildProperty
 import org.jetbrains.kotlin.ir.builders.declarations.buildReceiverParameter
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.createExpressionBody
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
+import org.jetbrains.kotlin.ir.expressions.IrBody
+import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrFieldAccessExpression
+import org.jetbrains.kotlin.ir.expressions.IrGetField
+import org.jetbrains.kotlin.ir.expressions.IrGetValue
+import org.jetbrains.kotlin.ir.expressions.IrReturn
+import org.jetbrains.kotlin.ir.expressions.IrSetField
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
+import org.jetbrains.kotlin.ir.expressions.IrValueAccessExpression
 import org.jetbrains.kotlin.ir.expressions.impl.IrAnnotationImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrClassReferenceImpl
@@ -40,8 +51,11 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrSetFieldImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.fromSymbolOwner
+import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
+import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
+import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrFail
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -200,11 +214,15 @@ fun createInjectedPropertyFile(
         val originalProperty = symbol.owner
         mixinFile.recordLookupUsage(originalProperty)
         accessorFile.recordLookupUsage(originalProperty)
+        val originalSetter = originalProperty.setter
+        val originalGetter = originalProperty.getter!!
+        val originalBackingField = originalProperty.backingField!!
 
         val accessorProperty = pluginContext.irFactory.buildProperty {
             updateFrom(originalProperty)
             this.name = Name.identifier("$modId-{kittin}-${originalProperty.name}")
             modality = Modality.ABSTRACT
+            isLateinit = false
         }
 
         accessorClass.addChild(accessorProperty)
@@ -217,7 +235,7 @@ fun createInjectedPropertyFile(
             type = accessorClass.defaultType
             origin = KittinMixinGenerated
         }
-        val accessorSetter = if (originalProperty.setter != null) {
+        val accessorSetter = originalSetter?.let { originalSetter ->
             accessorProperty.addSetter {
                 modality = Modality.ABSTRACT
                 returnType = pluginContext.irBuiltIns.unitType
@@ -228,10 +246,10 @@ fun createInjectedPropertyFile(
                 }
                 it.addValueParameter {
                     this.name = Name.identifier("value")
-                    this.type = originalProperty.getter!!.returnType
+                    this.type = originalSetter.returnType
                 }
             }
-        } else null
+        }
 
         val mixinProperty = pluginContext.irFactory.buildProperty {
             updateFrom(originalProperty)
@@ -241,53 +259,43 @@ fun createInjectedPropertyFile(
         mixinClass.addChild(mixinProperty)
 
         val backingField = pluginContext.irFactory.buildField {
-            updateFrom(originalProperty.backingField!!)
+            updateFrom(originalBackingField)
             this.isStatic = false
             origin = KittinMixinGenerated
             this.name = Name.identifier("$modId-{kittin}-${originalProperty.name}-field")
         }
-        /*backingField.initializer = pluginContext.irFactory.createExpressionBody(originalProperty.backingField!!.initializer!!.expression.deepCopyWithSymbols(accessorClass).apply {
-            attributeOwnerId = this
-            startOffset = UNDEFINED_OFFSET
-            endOffset = UNDEFINED_OFFSET
-            this.transformChildrenVoid(object : IrElementTransformerVoid() {
-                override fun visitElement(element: IrElement): IrElement {
-                    element.attributeOwnerId = element.attributeOwnerId
-                    element.startOffset = UNDEFINED_OFFSET
-                    element.endOffset = UNDEFINED_OFFSET
-                    return super.visitElement(element)
-                }
-            })
-        })*/
-        mixinClass.addChild(backingField)
+        backingField.parent = mixinClass
+        mixinProperty.backingField = backingField
 
-        body.statements.add(
-            IrSetFieldImpl(
-                3,
-                3,
-                backingField.symbol,
-                IrGetValueImpl(3, 3, mixinClass.thisReceiver!!.symbol),
-                originalProperty.backingField!!.initializer!!.expression.deepCopyWithSymbols(accessorClass).apply {
-                    attributeOwnerId = this
-                    startOffset = 3
-                    endOffset = 3
-                    this.transformChildrenVoid(object : IrElementTransformerVoid() {
-                        override fun visitElement(element: IrElement): IrElement {
-                            element.attributeOwnerId = element.attributeOwnerId
-                            element.startOffset = 3
-                            element.endOffset = 3
-                            return super.visitElement(element)
-                        }
-                    })
-                },
-                pluginContext.irBuiltIns.unitType
+        originalBackingField.initializer?.let { initializer ->
+            body.statements.add(
+                IrSetFieldImpl(
+                    3,
+                    3,
+                    backingField.symbol,
+                    IrGetValueImpl(3, 3, mixinClass.thisReceiver!!.symbol),
+                    initializer.expression.deepCopyWithSymbols(accessorClass).apply {
+                        attributeOwnerId = this
+                        startOffset = 3
+                        endOffset = 3
+                        this.transformChildrenVoid(object : IrElementTransformerVoid() {
+                            override fun visitElement(element: IrElement): IrElement {
+                                element.attributeOwnerId = element.attributeOwnerId
+                                element.startOffset = 3
+                                element.endOffset = 3
+                                return super.visitElement(element)
+                            }
+                        })
+                    },
+                    pluginContext.irBuiltIns.unitType
+                )
             )
-        )
+        }
 
         val mixinGetter = mixinProperty.addGetter {
             this.updateFrom(accessorGetter)
             this.name = accessorGetter.name
-            this.returnType = backingField.type
+            this.returnType = originalGetter.returnType
             this.modality = Modality.FINAL
         }.also {
             it.parameters += it.buildReceiverParameter {
@@ -315,30 +323,23 @@ fun createInjectedPropertyFile(
             }
         }
 
-        mixinGetter.body = pluginContext.irFactory.createExpressionBody(IrGetFieldImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, backingField.symbol, backingField.type))
+        mixinGetter.body = originalGetter.body!!.replaceFieldSymbol(originalBackingField.symbol, backingField.symbol)
+            .replaceValueSymbol(originalGetter.parameters.extensionReceiver!!.symbol, mixinGetter.dispatchReceiverParameter!!.symbol)
+            .replaceFunctionSymbol(originalGetter.symbol, mixinGetter.symbol)
+            .replaceFunctionSymbol(originalSetter?.symbol, mixinSetter?.symbol)
 
         mixinSetter?.let {
             val singleParameter = it.parameters.single { it.kind == IrParameterKind.Regular }
-            it.body = pluginContext.irFactory.createExpressionBody(
-                IrSetFieldImpl(
-                    UNDEFINED_OFFSET,
-                    UNDEFINED_OFFSET,
-                    backingField.symbol,
-                    null,
-                    IrGetValueImpl(
-                        UNDEFINED_OFFSET,
-                        UNDEFINED_OFFSET,
-                        singleParameter.symbol
-                    ),
-                    pluginContext.irBuiltIns.unitType
-                )
-            )
+            it.body = originalSetter.body!!.replaceFieldSymbol(originalBackingField.symbol, backingField.symbol)
+                .replaceValueSymbol(originalSetter.parameters.extensionReceiver!!.symbol, mixinSetter.dispatchReceiverParameter!!.symbol)
+                .replaceValueSymbol(originalSetter.parameters.single { it.kind == IrParameterKind.Regular }.symbol, singleParameter.symbol)
+                .replaceFunctionSymbol(originalSetter.symbol, mixinSetter.symbol)
+                .replaceFunctionSymbol(originalGetter.symbol, mixinGetter.symbol)
         }
 
-
         originalProperty.backingField = null
-        val originalGetter = originalProperty.getter!!
         originalGetter.isExternal = false
+        originalProperty.isLateinit = false
         originalGetter.body = pluginContext.irFactory.createExpressionBody(
             IrCallImpl(
                 UNDEFINED_OFFSET, UNDEFINED_OFFSET,
@@ -380,9 +381,50 @@ fun createInjectedPropertyFile(
         }
     }
 
-
     accessorFile.addChild(accessorClass)
     mixinFile.addChild(mixinClass)
     moduleFragment.addFile(accessorFile)
     moduleFragment.addFile(mixinFile)
+}
+
+fun IrBody.replaceFieldSymbol(original: IrFieldSymbol, other: IrFieldSymbol) : IrBody {
+    this.transformChildrenVoid(object : IrElementTransformerVoid() {
+        override fun visitFieldAccess(expression: IrFieldAccessExpression): IrExpression {
+            if (expression.symbol == original) {
+                expression.symbol = other
+            }
+            return super.visitFieldAccess(expression)
+        }
+    })
+    return this
+}
+fun IrBody.replaceValueSymbol(original: IrValueSymbol, other: IrValueSymbol) : IrBody {
+    this.transformChildrenVoid(object : IrElementTransformerVoid() {
+        override fun visitValueAccess(expression: IrValueAccessExpression): IrExpression {
+            if (expression.symbol == original) {
+                expression.symbol = other
+            }
+            return super.visitValueAccess(expression)
+        }
+    })
+    return this
+}
+fun IrBody.replaceFunctionSymbol(original: IrSimpleFunctionSymbol?, other: IrSimpleFunctionSymbol?) : IrBody {
+    original ?: return this
+    other ?: return this
+    this.transformChildrenVoid(object : IrElementTransformerVoid() {
+        override fun visitReturn(expression: IrReturn): IrExpression {
+            if (expression.returnTargetSymbol == original) {
+                expression.returnTargetSymbol = other
+            }
+            return super.visitReturn(expression)
+        }
+        override fun visitCall(expression: IrCall): IrExpression {
+            if (expression.symbol == original) {
+                expression.symbol = other
+            }
+            return super.visitCall(expression)
+        }
+    })
+    return this
 }

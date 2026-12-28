@@ -46,6 +46,7 @@ class KittinStatusTransformer(session: FirSession) : FirStatusTransformerExtensi
                     argumentMapping = suppressMapping(buildSet {
                         previousSuppress?.suppressedNames()?.let(::addAll)
                         add("EXTENSION_PROPERTY_WITH_BACKING_FIELD")
+                        add("INAPPLICABLE_LATEINIT_MODIFIER")
                     }, source)
                 })
             })
