@@ -53,6 +53,7 @@ import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
@@ -70,11 +71,11 @@ val registerAccessorExtensions: KittinModuleProcessor = { moduleFragment, plugin
     val collection: AccessorCollection = mutableMapOf()
     moduleFragment.transformChildrenVoid(AccessorCollector(collection, pluginContext))
     createAccessorFiles(
-        +"cat.mona.test",
+        config.mixinPackage,
         collection,
         pluginContext,
         moduleFragment,
-        "test",
+        config.modId,
     ) {
         println(it)
     }
@@ -247,7 +248,7 @@ fun createAccessorFile(
     callback: (FqName) -> Unit,
 ) {
     val targetOwner = target.classOrFail.owner
-    val name = Name.identifier(targetOwner.name.toString() + "Accessor")
+    val name = Name.identifier(targetOwner.kotlinFqName.toString().replace(".", "_") + "Accessor")
     IrFileImpl(
         NaiveSourceBasedFileEntryImpl("/$name"),
         FirPackageFragmentDescriptor(mixinPackage + "accessors", moduleFragment.descriptor),

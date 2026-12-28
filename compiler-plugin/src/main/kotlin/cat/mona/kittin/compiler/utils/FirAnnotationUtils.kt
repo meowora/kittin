@@ -16,4 +16,7 @@ object FirAnnotationUtils {
     context(session: FirSession)
     val FirAnnotationContainer.isInvoker get() = this.hasAnnotation(Names.Invoker.classId, session)
 
+    context(session: FirSession)
+    val FirAnnotationContainer.isInjectedProperty get() = this.hasAnnotation(Names.InjectedProperty.classId, session)
+
 }

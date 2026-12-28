@@ -1,12 +1,10 @@
 @file:OptIn(ExperimentalTime::class)
 
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
-import java.lang.instrument.Instrumentation
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -40,7 +38,7 @@ tasks.compileKotlin {
 
 loom.runs {
     named("client") {
-        jvmArguments.add("-Dmixin.debug.export=true")
+        jvmArguments.add("-Dmixin.debug=true")
     }
 }
 

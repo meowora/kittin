@@ -5,6 +5,10 @@ import net.minecraft.world.entity.player.Player
 import org.spongepowered.asm.mixin.MixinEnvironment
 
 class TestEntrypoint : ClientModInitializer {
+    var meow: String = "mrow"
+    init{
+        meow = ""
+    }
     override fun onInitializeClient() {
         MixinEnvironment.getCurrentEnvironment().audit()
         println(Player.DATA_PLAYER_ABSORPTION_ID)
