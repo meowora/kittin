@@ -135,12 +135,12 @@ fun createInjectedPropertyFile(
     val targetOwner = target.classOrFail.owner
     val name = Name.identifier(targetOwner.kotlinFqName.toString().replace(".", "_") + "InjectedPropertyAccessor")
     val accessorFile = IrFileImpl(
-        NaiveSourceBasedFileEntryImpl("/$name"),
+        NaiveSourceBasedFileEntryImpl("/$name", lineStartOffsets = Array(20) { it }.toIntArray(), 20, 0),
         FirPackageFragmentDescriptor(generatedPackage + "injected_properties", moduleFragment.descriptor),
         moduleFragment
     )
     val mixinFile = IrFileImpl(
-        NaiveSourceBasedFileEntryImpl("/$name-mixin"),
+        NaiveSourceBasedFileEntryImpl("/$name-mixin", lineStartOffsets = Array(20) { it }.toIntArray(), 20, 0),
         FirPackageFragmentDescriptor(mixinPackage + "injected_properties", moduleFragment.descriptor),
         moduleFragment
     )
@@ -184,14 +184,17 @@ fun createInjectedPropertyFile(
         arguments[0] = IrClassReferenceImpl(-1, -1, type, targetOwner.symbol, target.type).wrapInVararg(pluginContext)
     }
 
-
+    // for the love of all that's holy, don't change the offsets, they are needed for the property default value to work correctly
     mixinClass.superTypes = listOf(accessorClass.defaultType)
-    val body = pluginContext.irFactory.createBlockBody(UNDEFINED_OFFSET, UNDEFINED_OFFSET)
-    mixinClass.addConstructor {
+    val body = pluginContext.irFactory.createBlockBody(0, 0)
+    val constructor = mixinClass.addConstructor {
+        startOffset = 0
+        endOffset = 0
         this.name = SpecialNames.INIT
-    }.body = body
+    }
+    constructor.body = body
 
-    body.statements.add(IrDelegatingConstructorCallImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, pluginContext.irBuiltIns.unitType, pluginContext.irBuiltIns.anyClass.constructors.single(), 0))
+    body.statements.add(IrDelegatingConstructorCallImpl(0, 0, pluginContext.irBuiltIns.unitType, pluginContext.irBuiltIns.anyClass.constructors.single(), 0))
 
     collection.forEach { [symbol, property] ->
         val originalProperty = symbol.owner
@@ -243,23 +246,36 @@ fun createInjectedPropertyFile(
             origin = KittinMixinGenerated
             this.name = Name.identifier("$modId-{kittin}-${originalProperty.name}-field")
         }
+        /*backingField.initializer = pluginContext.irFactory.createExpressionBody(originalProperty.backingField!!.initializer!!.expression.deepCopyWithSymbols(accessorClass).apply {
+            attributeOwnerId = this
+            startOffset = UNDEFINED_OFFSET
+            endOffset = UNDEFINED_OFFSET
+            this.transformChildrenVoid(object : IrElementTransformerVoid() {
+                override fun visitElement(element: IrElement): IrElement {
+                    element.attributeOwnerId = element.attributeOwnerId
+                    element.startOffset = UNDEFINED_OFFSET
+                    element.endOffset = UNDEFINED_OFFSET
+                    return super.visitElement(element)
+                }
+            })
+        })*/
         mixinClass.addChild(backingField)
 
         body.statements.add(
             IrSetFieldImpl(
-                UNDEFINED_OFFSET,
-                UNDEFINED_OFFSET,
+                3,
+                3,
                 backingField.symbol,
-                IrGetValueImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, mixinClass.thisReceiver!!.symbol),
+                IrGetValueImpl(3, 3, mixinClass.thisReceiver!!.symbol),
                 originalProperty.backingField!!.initializer!!.expression.deepCopyWithSymbols(accessorClass).apply {
                     attributeOwnerId = this
-                    startOffset = UNDEFINED_OFFSET
-                    endOffset = UNDEFINED_OFFSET
+                    startOffset = 3
+                    endOffset = 3
                     this.transformChildrenVoid(object : IrElementTransformerVoid() {
                         override fun visitElement(element: IrElement): IrElement {
                             element.attributeOwnerId = element.attributeOwnerId
-                            element.startOffset = UNDEFINED_OFFSET
-                            element.endOffset = UNDEFINED_OFFSET
+                            element.startOffset = 3
+                            element.endOffset = 3
                             return super.visitElement(element)
                         }
                     })
@@ -363,6 +379,7 @@ fun createInjectedPropertyFile(
 
         }
     }
+
 
     accessorFile.addChild(accessorClass)
     mixinFile.addChild(mixinClass)

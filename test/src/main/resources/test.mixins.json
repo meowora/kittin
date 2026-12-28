@@ -3,6 +3,7 @@
   "mixins": [
     "accessors.net_minecraft_world_entity_player_PlayerAccessor",
     "invokers.net_minecraft_world_entity_player_PlayerInvoker",
-    "injected_properties.net_minecraft_world_entity_player_PlayerInjectedPropertyAccessor"
+    "injected_properties.net_minecraft_world_entity_player_PlayerInjectedPropertyAccessor",
+    "TestMixin"
   ]
 }
