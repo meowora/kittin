@@ -43,16 +43,16 @@ class KittinPlugin : Plugin<Project> {
     }
 
     override fun apply(target: Project) {
-        //target.repositories.maven {
-        //    it.url = URI("https://maven.mona.cat/stable")
-        //    it.name = "Kittin Maven"
-        //    it.content { it.includeGroupAndSubgroups("cat.mona") }
-        //}
-        //target.repositories.maven {
-        //    it.url = URI("https://maven.mona.cat/snapshots")
-        //    it.name = "Kittin Maven (Snapshots)"
-        //    it.content { it.includeGroupAndSubgroups("cat.mona") }
-        //}
+        target.repositories.maven {
+            it.url = URI("https://maven.mona.cat/releases")
+            it.name = "Kittin Maven"
+            it.content { it.includeGroupAndSubgroups("cat.mona") }
+        }
+        target.repositories.maven {
+            it.url = URI("https://maven.mona.cat/snapshots")
+            it.name = "Kittin Maven (Snapshots)"
+            it.content { it.includeGroupAndSubgroups("cat.mona") }
+        }
 
         val kittinExtension = target.extensions.create("kittin", KittinExtension::class.java)
         val sourceSets = target.extensions.getByType(SourceSetContainer::class.java)

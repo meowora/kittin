@@ -5,11 +5,12 @@ import kotlin.io.path.readLines
 
 plugins {
     id("dev.kikugie.stonecutter")
-    `maven-publish`
+    `kittin-publishing`
 }
 
 group = "cat.mona"
 stonecutter active "2.5.0"
+version = rootProject.version
 
 val ijVersions = project.layout.projectDirectory.asPath.resolve("ij-compiler-versions.txt").readLines()
 

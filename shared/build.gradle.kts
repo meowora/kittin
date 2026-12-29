@@ -1,7 +1,7 @@
 plugins {
     kotlin("jvm")
     alias(libs.plugins.buildconfig)
-    `maven-publish`
+    `kittin-publishing`
 }
 
 version = rootProject.version

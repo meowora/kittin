@@ -2,7 +2,7 @@ plugins {
     kotlin("jvm")
     alias(libs.plugins.buildconfig)
     alias(libs.plugins.gradle.plugin)
-    `maven-publish`
+    `kittin-publishing`
 }
 
 group = "cat.mona.kittin"

@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
 
 plugins {
     kotlin("jvm")
-    `maven-publish`
+    `kittin-publishing`
 }
 
 kotlin {
