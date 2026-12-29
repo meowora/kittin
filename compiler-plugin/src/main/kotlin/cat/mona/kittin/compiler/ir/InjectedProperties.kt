@@ -25,34 +25,27 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.builders.declarations.buildField
 import org.jetbrains.kotlin.ir.builders.declarations.buildProperty
 import org.jetbrains.kotlin.ir.builders.declarations.buildReceiverParameter
-import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
-import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.createExpressionBody
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
 import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFieldAccessExpression
-import org.jetbrains.kotlin.ir.expressions.IrGetField
-import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrReturn
-import org.jetbrains.kotlin.ir.expressions.IrSetField
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
 import org.jetbrains.kotlin.ir.expressions.IrValueAccessExpression
 import org.jetbrains.kotlin.ir.expressions.impl.IrAnnotationImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrClassReferenceImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrDelegatingConstructorCallImpl
-import org.jetbrains.kotlin.ir.expressions.impl.IrGetFieldImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrSetFieldImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.fromSymbolOwner
 import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
-import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
@@ -75,7 +68,7 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 
-val registerInjectedPropertiesExtensions: KittinModuleProcessor = { moduleFragment, pluginContext, config ->
+val registerInjectedPropertiesExtensions: KittinModuleProcessor = { moduleFragment, pluginContext, config, collector ->
     val collection: InjectedPropertiesCollection = mutableMapOf()
     moduleFragment.transformChildrenVoid(InjectedPropertyCollector(collection, pluginContext))
     createInjectedPropertyFiles(
@@ -85,9 +78,8 @@ val registerInjectedPropertiesExtensions: KittinModuleProcessor = { moduleFragme
         pluginContext,
         moduleFragment,
         config.modId,
-    ) {
-        println(it)
-    }
+        collector
+    )
 }
 
 typealias InjectedPropertiesCollection = MutableMap<IrType, MutableMap<IrPropertySymbol, InjectedProperty>>
@@ -385,6 +377,7 @@ fun createInjectedPropertyFile(
     mixinFile.addChild(mixinClass)
     moduleFragment.addFile(accessorFile)
     moduleFragment.addFile(mixinFile)
+    callback(mixinClass.kotlinFqName)
 }
 
 fun IrBody.replaceFieldSymbol(original: IrFieldSymbol, other: IrFieldSymbol) : IrBody {

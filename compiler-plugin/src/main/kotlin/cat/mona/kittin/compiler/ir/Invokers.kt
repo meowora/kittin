@@ -58,7 +58,7 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import kotlin.String
 
-val registerInvokerExtensions: KittinModuleProcessor = { moduleFragment, pluginContext, config ->
+val registerInvokerExtensions: KittinModuleProcessor = { moduleFragment, pluginContext, config, collector ->
     val collection: InvokerCollection = mutableMapOf()
     moduleFragment.transformChildrenVoid(InvokerCollector(collection))
     createInvokerFiles(
@@ -67,9 +67,8 @@ val registerInvokerExtensions: KittinModuleProcessor = { moduleFragment, pluginC
         pluginContext,
         moduleFragment,
         config.modId,
-    ) {
-
-    }
+        collector
+    )
     moduleFragment.transformChildrenVoid(InvokerBodyTransformer(collection, pluginContext))
 }
 
@@ -272,6 +271,7 @@ fun createInvokerFile(
         }
         addChild(invoker)
         moduleFragment.addFile(this)
+        callback(invoker.kotlinFqName)
     }
 
 }

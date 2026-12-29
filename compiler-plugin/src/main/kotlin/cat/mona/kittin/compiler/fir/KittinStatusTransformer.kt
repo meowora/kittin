@@ -6,14 +6,17 @@ import cat.mona.kittin.compiler.utils.FirAnnotationUtils.isAccessorOrInvoker
 import cat.mona.kittin.compiler.utils.FirAnnotationUtils.isInjectedProperty
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.analysis.checkers.unwrapVarargValue
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationStatus
 import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.declarations.utils.hasBackingField
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
+import org.jetbrains.kotlin.fir.expressions.FirCollectionLiteral
+import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
+import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
+import org.jetbrains.kotlin.fir.expressions.arguments
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.builder.buildLiteralExpression
@@ -27,6 +30,14 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.types.ConstantValueKind
 
 class KittinStatusTransformer(session: FirSession) : FirStatusTransformerExtension(session) {
+    fun FirExpression.unwrapVarargValue(): List<FirExpression> {
+        return when (this) {
+            is FirVarargArgumentsExpression -> arguments
+            is FirCollectionLiteral -> arguments
+            else -> listOf()
+        }
+    }
+
     override fun needTransformStatus(declaration: FirDeclaration): Boolean = context(session) { declaration.isAccessorOrInvoker || declaration.isInjectedProperty }
 
     override fun transformStatus(

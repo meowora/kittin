@@ -2,7 +2,7 @@ plugins {
     kotlin("jvm")
 }
 
-group = "cat.mona"
+group = "cat.mona.kittin.compiler"
 version = parent!!.version
 
 val isIjBuild = project.name.contains("ij") || project.name.contains("-dev-")
@@ -16,7 +16,8 @@ repositories {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlin:kotlin-compiler:${project.name}")
+    compileOnly("org.jetbrains.kotlin:kotlin-compiler:${project.name}")
+    implementation(project(":shared"))
 }
 
 tasks.jar {

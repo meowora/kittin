@@ -1,5 +1,4 @@
 import org.jetbrains.intellij.platform.gradle.extensions.intellijPlatform
-import org.jetbrains.intellij.platform.gradle.utils.asPath
 import kotlin.io.path.readLines
 
 pluginManagement {
@@ -37,11 +36,19 @@ stonecutter.create(":compiler-plugin") {
     }
 }
 
+
+stonecutter.create(":gradle-plugin") {
+    version("2.5.0")
+    version("2.4.20")
+    version("2.4.0")
+}
+
 stonecutter.create(":intellij-plugin") {
     version("26.4")
 }
 
 include("bridge")
+include("shared")
 include("test")
 
 buildscript {

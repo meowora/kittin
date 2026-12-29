@@ -7,7 +7,6 @@ import cat.mona.kittin.compiler.utils.KittinMixinGenerated
 import cat.mona.kittin.compiler.utils.Names
 import cat.mona.kittin.compiler.utils.Names.classId
 import cat.mona.kittin.compiler.utils.Names.plus
-import cat.mona.kittin.compiler.utils.Names.unaryPlus
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -38,11 +37,9 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrThrowImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.fromSymbolOwner
-import org.jetbrains.kotlin.ir.symbols.IrClassifierSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrFail
-import org.jetbrains.kotlin.ir.types.classifierOrFail
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.NaiveSourceBasedFileEntryImpl
@@ -67,7 +64,7 @@ inline fun <reified T> IrAnnotation.getConstArgument(name: String): T? {
     return expression?.value as? T
 }
 
-val registerAccessorExtensions: KittinModuleProcessor = { moduleFragment, pluginContext, config ->
+val registerAccessorExtensions: KittinModuleProcessor = { moduleFragment, pluginContext, config, collector ->
     val collection: AccessorCollection = mutableMapOf()
     moduleFragment.transformChildrenVoid(AccessorCollector(collection, pluginContext))
     createAccessorFiles(
@@ -76,9 +73,8 @@ val registerAccessorExtensions: KittinModuleProcessor = { moduleFragment, plugin
         pluginContext,
         moduleFragment,
         config.modId,
-    ) {
-        println(it)
-    }
+        collector
+    )
     moduleFragment.transformChildrenVoid(AccessorTransformer(collection, pluginContext))
 }
 
@@ -347,6 +343,7 @@ fun createAccessorFile(
         }
         addChild(accessor)
         moduleFragment.addFile(this)
+        callback(accessor.kotlinFqName)
     }
 
 }

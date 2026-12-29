@@ -18,6 +18,7 @@ stonecutter {
         ijVersions.forEach {
             constants["i" + it.replace(".", "_")] = (node.project.name == it)
         }
+        constants["intellij"] = (node.project.name in ijVersions)
     }
 }
 
