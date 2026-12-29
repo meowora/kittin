@@ -74,9 +74,7 @@ to your `settings.gradle.kts`
 pluginManagement {
     repositories {
         ...
-        maven("https://maven.mona.cat/releases/")
-        //only if you are using a snapshot release
-        maven("https://maven.mona.cat/snapshots/")
+        maven("https://maven.mona.cat/plugins/") // this is for both stable and beta versions
     }
 }
 ```

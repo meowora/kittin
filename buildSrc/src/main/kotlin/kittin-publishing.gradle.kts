@@ -19,7 +19,9 @@ publishing {
 
             setUrl(buildString {
                 append("https://maven.mona.cat/")
-                if (isSnapshot) {
+                if (project.parent?.name == "gradle-plugin") {
+                    append("plugins")
+                } else if (isSnapshot) {
                     append("snapshots")
                 } else {
                     append("releases")
