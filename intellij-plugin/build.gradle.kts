@@ -8,6 +8,11 @@ plugins {
 
 version = parent!!.version
 
+tasks.jar {
+    archiveBaseName = "kittin"
+    archiveClassifier = project.name
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
 

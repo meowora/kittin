@@ -1,0 +1,55 @@
+name: build.yml
+on:
+  push:
+
+jobs:
+  build-compiler-and-gradle:
+    runs-on: ubuntu-latest
+    name: Build Compiler And Gradle
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup gradle
+        uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x gradlew
+
+      - name: Build
+        run: ./gradlew :compiler-plugin:buildAll
+      - run: ./gradlew :gradle-plugin:buildAll
+
+  build-intellij:
+    runs-on: ubuntu-latest
+    name: Build IntelliJ Plugin
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [ '26.4' ]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup gradle
+        uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x gradlew
+
+      - name: Build
+        run: ./gradlew :intellij-plugin:${{ matrix.version }}:build
+
+      - name: Upload Artifact ij${{ matrix.version }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          archive: false
+          path: intellij-plugin/versions/${{ matrix.version }}/build/libs/kittin-*-${{ matrix.version }}.jar
+
