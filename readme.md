@@ -49,18 +49,18 @@ external var Player.someField: Boolean
 Injected properties allow you to add fields into instances.
 
 These properties should support most of kotlins property features, namely the following:
-- Getter/Setter
 - Lateinit
 - Delegates
+
+Sadly due to how kotlin works you can't use custom get/set methods right now.
 
 ```kt
 @InjectedProperty
 external lateinit var Player.rank: Rank
 
 @InjectedProperty
-external val Player.somethingLazy: Something by lazy {
-    // for lazy properties you don't get the receiver atm
-    // I will most likely add a kittin lazy that also provides the receiver
+external val Player.somethingLazy: Something by kittinLazy {
+    this.stringUuid
 }
 ```
 

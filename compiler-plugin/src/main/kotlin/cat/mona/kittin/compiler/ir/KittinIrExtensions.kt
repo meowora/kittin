@@ -55,6 +55,5 @@ class KittinIrExtensions(val configuration: CompilerConfiguration, val config: K
                 it.toString().removePrefix(config.mixinPackage.toString() + ".")
             }))
         }.print(), Charsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
-
     }
 }

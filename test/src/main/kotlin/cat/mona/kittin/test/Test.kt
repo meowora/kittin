@@ -3,13 +3,11 @@ package cat.mona.kittin.test
 import cat.mona.kittin.Accessor
 import cat.mona.kittin.InjectedProperty
 import cat.mona.kittin.Invoker
+import cat.mona.kittin.kittinLazy
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.PlayerEnderChestContainer
-import kotlin.properties.ReadWriteProperty
-import kotlin.reflect.KMutableProperty0
-import kotlin.reflect.KProperty
 
 
 @Accessor("enderChestInventory")
@@ -36,27 +34,6 @@ external fun Player.attackVisualEffects(
 )
 
 @InjectedProperty
-external var Player.meow: String by TestProvider {
-    ""
-}
-
-data class TestProvider<Owner, Value>(
-    val init: (Owner) -> Value
-) : ReadWriteProperty<Owner, Value> {
-    private object UNINITIALIED_VALUE
-    var value: Any? = UNINITIALIED_VALUE
-
-    override fun getValue(thisRef: Owner, property: KProperty<*>): Value {
-        if (value == UNINITIALIED_VALUE) {
-            return init(thisRef).also {
-                value = it
-            }
-        }
-        return value as Value
-    }
-
-    override fun setValue(thisRef: Owner, property: KProperty<*>, value: Value) {
-        this.value = value
-    }
-
+external var Player.meow: String by kittinLazy {
+    this.stringUUID
 }

@@ -9,9 +9,7 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationStatus
 import org.jetbrains.kotlin.fir.declarations.FirProperty
-import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
-import org.jetbrains.kotlin.fir.declarations.utils.hasBackingField
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirCollectionLiteral
 import org.jetbrains.kotlin.fir.expressions.FirExpression
@@ -48,14 +46,12 @@ class KittinStatusTransformer(session: FirSession) : FirStatusTransformerExtensi
         property: FirProperty,
         containingClass: FirClassLikeSymbol<*>?,
         isLocal: Boolean,
-    ): FirDeclarationStatus {
-        if (property.hasBackingField && context(session) { property.isInjectedProperty }) { // cursed code to suppress the backing field error
+    ): FirDeclarationStatus = context(session) {
+        if (property.isInjectedProperty) { // cursed code to suppress the backing field error
             property.replaceAnnotations(buildList {
                 val previousSuppress = property.annotations.singleOrNull { it.toAnnotationClassId(session) == StandardClassIds.Annotations.Suppress }
                 addAll(property.annotations.filterNot { it == previousSuppress })
                 add(buildAnnotation {
-                    this.source = source
-                    this.useSiteTarget = useSiteTarget
                     annotationTypeRef = buildResolvedTypeRef { coneType = StandardClassIds.Annotations.Suppress.constructClassLikeType() }
                     argumentMapping = suppressMapping(buildSet {
                         previousSuppress?.suppressedNames()?.let(::addAll)
@@ -69,11 +65,6 @@ class KittinStatusTransformer(session: FirSession) : FirStatusTransformerExtensi
         return status.transform {
             isExternal = false
         }
-    }
-
-    override fun transformStatus(status: FirDeclarationStatus, propertyAccessor: FirPropertyAccessor, containingClass: FirClassLikeSymbol<*>?, containingProperty: FirProperty?, isLocal: Boolean): FirDeclarationStatus {
-        throw RuntimeException()
-        return super.transformStatus(status, propertyAccessor, containingClass, containingProperty, isLocal)
     }
 
     private fun FirAnnotation.suppressedNames(): List<String> =
