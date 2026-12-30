@@ -9,11 +9,6 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
-import org.objectweb.asm.AnnotationVisitor
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
 import org.jetbrains.kotlin.gradle.InternalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.kotlinExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
@@ -22,36 +17,44 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.internal
 import org.jetbrains.kotlin.gradle.tasks.AbstractKotlinCompile
 import org.jetbrains.kotlin.gradle.tasks.CompilerPluginOptions
 import org.jetbrains.kotlin.gradle.utils.targets
+import org.objectweb.asm.AnnotationVisitor
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
 import java.net.URI
 import java.nio.file.Path
-import kotlin.io.extension
 import kotlin.io.path.absolutePathString
-import kotlin.io.readBytes
-import kotlin.io.walk
-import kotlin.io.writeBytes
-import kotlin.sequences.forEach
 import kotlin.time.Clock
 
 @OptIn(InternalKotlinGradlePluginApi::class)
 class KittinPlugin : Plugin<Project> {
-    val KotlinCompilation<*>.normalName: String get() {
-        return if (target.disambiguationClassifier != null) {
-            target.disambiguationClassifier + name.replaceFirstChar { it.titlecase() }
-        } else {
-            name
+    val KotlinCompilation<*>.normalName: String
+        get() {
+            return if (target.disambiguationClassifier != null) {
+                target.disambiguationClassifier + name.replaceFirstChar { it.titlecase() }
+            } else {
+                name
+            }
         }
-    }
 
     override fun apply(target: Project) {
-        target.repositories.maven {
-            it.url = URI("https://maven.mona.cat/releases")
-            it.name = "Kittin Maven"
-            it.content { it.includeGroupAndSubgroups("cat.mona") }
+        val isKittinDevEnv = target.rootProject.hasProperty("cat.mona.kittin.dev_env")
+        if (isKittinDevEnv) {
+            println("Loading kittin plugin in dev mode!")
         }
-        target.repositories.maven {
-            it.url = URI("https://maven.mona.cat/snapshots")
-            it.name = "Kittin Maven (Snapshots)"
-            it.content { it.includeGroupAndSubgroups("cat.mona") }
+
+        if (!isKittinDevEnv) {
+            target.repositories.maven {
+                it.url = URI("https://maven.mona.cat/releases")
+                it.name = "Kittin Maven"
+                it.content { it.includeGroupAndSubgroups("cat.mona") }
+            }
+            target.repositories.maven {
+                it.url = URI("https://maven.mona.cat/snapshots")
+                it.name = "Kittin Maven (Snapshots)"
+                it.content { it.includeGroupAndSubgroups("cat.mona") }
+            }
         }
 
         val kittinExtension = target.extensions.create("kittin", KittinExtension::class.java)
@@ -61,13 +64,15 @@ class KittinPlugin : Plugin<Project> {
             val configurations = it.internal.configurations
             val pluginConfiguration = configurations.pluginConfiguration
 
-            val compiler = target.dependencyFactory.create(SharedBuildConfig.MAVEN_GROUP, SharedBuildConfig.COMPILER_ARTIFACT, SharedBuildConfig.VERSION)
-            compiler.capabilities {
-                it.requireCapability("cat.mona:kittin-${BuildConfig.KOTLIN_VERSION}:${SharedBuildConfig.VERSION}")
+            if (!isKittinDevEnv) {
+                val compiler = target.dependencyFactory.create(SharedBuildConfig.MAVEN_GROUP, SharedBuildConfig.COMPILER_ARTIFACT, SharedBuildConfig.VERSION)
+                compiler.capabilities {
+                    it.requireCapability("cat.mona:kittin-${BuildConfig.KOTLIN_VERSION}:${SharedBuildConfig.VERSION}")
+                }
+                target.dependencies.add(pluginConfiguration.name, compiler)
+                target.dependencies.add(pluginConfiguration.name, target.dependencyFactory.create(SharedBuildConfig.MAVEN_GROUP, SharedBuildConfig.BRIDGE_ARTIFACT, SharedBuildConfig.VERSION))
+                target.dependencies.add(configurations.implementationConfiguration.name, target.dependencyFactory.create(SharedBuildConfig.MAVEN_GROUP, SharedBuildConfig.BRIDGE_ARTIFACT, SharedBuildConfig.VERSION))
             }
-            target.dependencies.add(pluginConfiguration.name, compiler)
-            target.dependencies.add(pluginConfiguration.name, target.dependencyFactory.create(SharedBuildConfig.MAVEN_GROUP, SharedBuildConfig.BRIDGE_ARTIFACT, SharedBuildConfig.VERSION))
-            target.dependencies.add(configurations.implementationConfiguration.name, target.dependencyFactory.create(SharedBuildConfig.MAVEN_GROUP, SharedBuildConfig.BRIDGE_ARTIFACT, SharedBuildConfig.VERSION))
 
             val kittinGeneratedResources = it.project.layout.buildDirectory.dir("generated/kittin/${it.normalName}")
             it.defaultSourceSet.resources.srcDir(kittinGeneratedResources)
@@ -108,7 +113,7 @@ class KittinPlugin : Plugin<Project> {
                                 if (!needsToStrip) return@forEach
                                 classReader.accept(object : ClassVisitor(Opcodes.ASM9, writer) {
                                     override fun visitAnnotation(descriptor: String?, visible: Boolean): AnnotationVisitor? {
-                                        if (descriptor == "Lkotlin/Metadata;" ||descriptor == "Lcat/mona/kittin/KittinGenerated;" ) {
+                                        if (descriptor == "Lkotlin/Metadata;" || descriptor == "Lcat/mona/kittin/KittinGenerated;") {
                                             return null
                                         }
                                         return super.visitAnnotation(descriptor, visible)
@@ -124,17 +129,20 @@ class KittinPlugin : Plugin<Project> {
             }
         }
     }
+
     fun <T : Any> KittinExtension.get(compilation: KotlinCompilation<*>, extensionGetter: BaseKittinExtension.() -> Provider<T>): Provider<T> {
         val override = this.compilations.findByName(compilation.name)
         val defaultProvider = this.extensionGetter()
         return override?.extensionGetter()?.orElse(defaultProvider) ?: defaultProvider
     }
+
     fun <T : Any> Provider<T>.unwrap(message: String): T {
         if (this.isPresent) {
             return this.get()
         }
         error(message)
     }
+
     fun Project.collectOptions(compilation: KotlinCompilation<*>, extension: KittinExtension, mixinFile: Path): CompilerPluginOptions = CompilerPluginOptions().apply {
 
 

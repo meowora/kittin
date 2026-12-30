@@ -4,6 +4,7 @@ import kotlin.io.path.readLines
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        maven("https://maven.mona.cat/plugins")
         maven("https://maven.fabricmc.net/")
     }
 }

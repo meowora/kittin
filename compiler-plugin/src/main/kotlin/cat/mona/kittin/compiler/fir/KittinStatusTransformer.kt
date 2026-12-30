@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationStatus
 import org.jetbrains.kotlin.fir.declarations.FirProperty
+import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.declarations.utils.hasBackingField
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
@@ -38,7 +39,9 @@ class KittinStatusTransformer(session: FirSession) : FirStatusTransformerExtensi
         }
     }
 
-    override fun needTransformStatus(declaration: FirDeclaration): Boolean = context(session) { declaration.isAccessorOrInvoker || declaration.isInjectedProperty }
+    override fun needTransformStatus(declaration: FirDeclaration): Boolean = context(session) {
+        declaration.isAccessorOrInvoker || declaration.isInjectedProperty
+    }
 
     override fun transformStatus(
         status: FirDeclarationStatus,
@@ -68,6 +71,10 @@ class KittinStatusTransformer(session: FirSession) : FirStatusTransformerExtensi
         }
     }
 
+    override fun transformStatus(status: FirDeclarationStatus, propertyAccessor: FirPropertyAccessor, containingClass: FirClassLikeSymbol<*>?, containingProperty: FirProperty?, isLocal: Boolean): FirDeclarationStatus {
+        throw RuntimeException()
+        return super.transformStatus(status, propertyAccessor, containingClass, containingProperty, isLocal)
+    }
 
     private fun FirAnnotation.suppressedNames(): List<String> =
         argumentMapping.mapping[StandardClassIds.Annotations.ParameterNames.suppressNames]?.unwrapVarargValue()?.mapNotNull {
