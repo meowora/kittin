@@ -1,6 +1,13 @@
 # Kittins
 A kotlin compiler plugin that allows you to write mixins in a kotlin native way.
 
+<div align="center">
+
+![Maven release](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.mona.cat%2Freleases%2Fcat%2Fmona%2Fkittin-bridge%2Fmaven-metadata.xml&label=Release&labelColor=%23c6d0f5&color=%23a6d189)
+![Maven snapshot](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.mona.cat%2Fsnapshots%2Fcat%2Fmona%2Fkittin-bridge%2Fmaven-metadata.xml&label=Snapshot&labelColor=%23c6d0f5&color=%23ca9ee6)
+    
+</div>
+
 ## Supported Features
 
 ### Invokers/Accessors
